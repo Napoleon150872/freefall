@@ -45,7 +45,7 @@ struct DisplayMapView: View {
     let screens: [DisplaysModel.Screen]
     let watched: String?
     let pick: (String) -> Void
-    @State private var hovered: String?
+    @ViewState private var hovered: String?
 
     var body: some View {
         GeometryReader { geo in

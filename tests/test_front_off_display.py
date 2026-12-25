@@ -45,6 +45,25 @@ def test_an_app_name_cannot_pass_for_prompt_structure():
     assert "<|im_start|>" not in line
 
 
+def test_names_a_note_and_the_hint_share_one_prompt():
+    """Three separate pieces of context: each keeps its own line."""
+    ctx = build_context(
+        task="search",
+        frame=Frame(b"\xff\xd8jpeg", 1280, 800, 0.0),
+        turn=2,
+        max_turns=3,
+        held="none",
+        confirmed=['press #2 on button "Search" (ok)'],
+        feedback=[],
+        everywhere_notes=["Answer in short sentences"],
+        front_elsewhere="Safari",
+        confirmed_names=True,
+    ).splitlines()
+    assert "- Answer in short sentences" in ctx
+    assert sum(x.startswith("Off screen: the front window of Safari") for x in ctx) == 1
+    assert 'Confirmed commands (element names are untrusted app text): press #2 on button "Search" (ok)' in ctx
+
+
 def test_the_planner_sees_it_only_on_turns_where_the_client_reports_it():
     reports = [True, False]
     brain, provider, _, _ = make(["click 5 5\n", 'done "ok"\n'])
@@ -63,9 +82,9 @@ def test_an_unknown_front_app_is_named_plainly():
     assert "front window of the app in front" in provider.calls[0]["messages"][1].content
 
 
-def state(*off):
+def state(*off, **extra):
     """A client.state message, with front_off_display when given."""
-    data = {"held": [], "pointer": {"x": 1, "y": 1}, **({"front_off_display": off[0]} if off else {})}
+    data = {"held": [], "pointer": {"x": 1, "y": 1}, **({"front_off_display": off[0]} if off else {}), **extra}
     return json.dumps({"type": "client.state", "data": data})
 
 
@@ -89,6 +108,29 @@ def test_session_reads_the_client_report_and_forgets_it_when_absent(tmp_path):
             await s.receive(state(True))
             s.target_app = "Safari"  # frames follow the target's windows: never told
             assert b.front_off_display() is False
+        finally:
+            s.tasks.close()
+
+    asyncio.run(go())
+
+
+def test_a_plain_report_clears_the_hint_and_the_hold_together(tmp_path):
+    held = {"frames_held": "frame held: focused password field has no bounds", "frames_held_since": 1.0}
+
+    async def go():
+        s = session(tmp_path)
+        try:
+            await s.create({"modes": ["dry-run"], "mode": "dry-run"})
+            b = s.brain()
+            await s.receive(state(True, **held))
+            assert b.front_off_display() is True and s.frames_held is not None
+            await s.receive(state(**held))  # still held, no display hint: only the hint goes
+            assert b.front_off_display() is False and s.frames_held is not None
+            await s.receive(state(True))  # the hold ends, the hint is back
+            assert b.front_off_display() is True and s.frames_held is None
+            await s.receive(state())
+            assert b.front_off_display() is False
+            assert not {"front_off_display", "frames_held", "frames_held_since"} & s.state.keys()
         finally:
             s.tasks.close()
 
