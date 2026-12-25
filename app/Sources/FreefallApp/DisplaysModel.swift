@@ -78,7 +78,7 @@ struct DisplayMapView: View {
                     Spacer(minLength: 0)
                     if on { Image(systemName: "eye.fill").font(T.caption).foregroundStyle(P.canopy) }
                     Text(s.name).font(T.caption.weight(.semibold)).foregroundStyle(P.ink).lineLimit(1)
-                    Text(DisplayMap.sizeLabel(s.geometry)).font(T.caption.monospacedDigit()).foregroundStyle(P.ink3)
+                    Text(DisplayMap.sizeLabel(s.geometry)).font(T.caption.monospacedDigit()).foregroundStyle(P.ink3).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(4)
