@@ -410,6 +410,8 @@ Tools:
 | `freefall_stop` | Stop the planner and cancel pending commands |
 | `freefall_set_mode` | Switch between `dry-run`, `background`, `drive` and `guide` while idle |
 
+An agent with its own model plans with it: `freefall_observe`, then `freefall_act`, then `freefall_observe` to check, with no planner key in Freefall. `freefall_run_task` hands the task to the model picked in Freefall's settings, which needs its own key or plan. The server says so when a client connects.
+
 Run `freefall serve` with the app connected and the MCP server drives the app through the same brain. With no app connected, it captures the screen itself and runs in dry-run only.
 
 ## Use any model
