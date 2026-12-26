@@ -141,7 +141,12 @@ struct PopoverView: View {
     var sending: some View {
         HStack(spacing: 6) {
             Circle().fill(P.canopy).frame(width: 6, height: 6)
-            Text(state.sendingText).font(T.callout).foregroundStyle(P.ink2).lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.sendingText).font(T.callout).foregroundStyle(P.ink2).lineLimit(2)
+                if let remote = state.connectedRemoteNote {
+                    Text(remote).font(T.callout).foregroundStyle(P.ink).lineLimit(2)
+                }
+            }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
@@ -374,7 +379,7 @@ struct PopoverView: View {
             }
             ForEach(state.recent) { t in
                 HStack(spacing: 8) {
-                    StepGlyph(status: t.landed ? .done : .failed)
+                    StepGlyph(status: t.historyStatus.glyph)
                     Text(t.title).font(T.body).foregroundStyle(P.ink).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
@@ -382,6 +387,7 @@ struct PopoverView: View {
                 }
                 .frame(height: 26)
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(t.historyStatus.label)
             }
         }
     }
