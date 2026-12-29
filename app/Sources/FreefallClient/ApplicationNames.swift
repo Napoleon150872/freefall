@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import FreefallCore
 
 /// Exact names published by the application, including those for locales
@@ -54,7 +54,8 @@ enum ApplicationNames {
     ]
 
     /// Resolves `name` to one app, tier by tier; a tier with two or more
-    /// hits is ambiguous and opens nothing (a looser tier is never tried):
+    /// hits is ambiguous and opens nothing (a looser tier is never tried),
+    /// unless they are versions of one app (`version`):
     /// 1. the file name, bundle id or Info.plist name, then a translated name;
     /// 2. a known other name (`aliases`);
     /// 3. every word of the name is a whole word of one app's name
@@ -91,7 +92,26 @@ enum ApplicationNames {
     enum Hit: Equatable { case none, one(URL), ambiguous }
 
     static func single(_ urls: [URL]) -> Hit {
-        urls.isEmpty ? .none : urls.count == 1 ? .one(urls[0]) : .ambiguous
+        urls.isEmpty ? .none : urls.count == 1 ? .one(urls[0]) : version(of: urls).map(Hit.one) ?? .ambiguous
+    }
+
+    /// Versions of one app side by side ("Adobe Photoshop 2026" and "2027",
+    /// one bundle identifier): the running one, else the newest. nil for
+    /// different apps, and for copies with the same version number.
+    static func version(of urls: [URL], isRunning: (URL) -> Bool = ApplicationNames.isRunning) -> URL? {
+        let ids = Set(urls.map { Bundle(url: $0)?.bundleIdentifier?.lowercased() })
+        guard ids.count == 1, ids.first != .some(nil) else { return nil }
+        let running = urls.filter(isRunning)
+        if running.count == 1 { return running[0] }
+        func number(_ url: URL) -> String { Bundle(url: url)?.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+        let newest = urls.sorted { number($0).compare(number($1), options: .numeric) == .orderedDescending }
+        guard newest.count > 1, number(newest[0]) != number(newest[1]) else { return nil }
+        return newest[0]
+    }
+
+    static func isRunning(_ url: URL) -> Bool {
+        let path = url.resolvingSymlinksInPath().path
+        return NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.resolvingSymlinksInPath().path == path }
     }
 
     /// Apps in each directory and in its subfolders one level down, each
