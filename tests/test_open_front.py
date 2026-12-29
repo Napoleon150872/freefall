@@ -17,7 +17,7 @@ import asyncio
 import pytest
 
 from brain_host import as_brain_host
-from test_drive_ask import ASKS, Wire, ack, consent, planner, started
+from test_drive_ask import ASKS, Wire, ack, consent, moves, planner, started
 from test_server import client, send
 
 from freefall import instant
@@ -149,6 +149,8 @@ def test_a_task_with_other_actions_never_activates(monkeypatch):
             await front(ws, "Code", c)
             return True
         await ack(ws, c, observed=dict(via="pid-events"))
+        if c["line"].startswith("click"):
+            await moves(ws)  # the click worked: done needs a change on screen (public #1297)
         return not c["line"].startswith("done")
 
     (w, end, s), _ = run_open_only(
@@ -250,6 +252,7 @@ def no_effect_task(monkeypatch, turns, via):
     return asyncio.run(run())
 
 
+@pytest.mark.usefixtures("unnamed_points_run")
 def test_two_clicks_that_change_nothing_ask_for_drive(monkeypatch):
     w, ask = no_effect_task(
         monkeypatch, [["click 40 40"], ["click 80 80"], ["click 120 120"], ['done "x"']], "pid-events"
@@ -259,11 +262,13 @@ def test_two_clicks_that_change_nothing_ask_for_drive(monkeypatch):
     assert lines == ["click 40 40", "click 80 80"], "asked after the second, before a third"
 
 
+@pytest.mark.usefixtures("unnamed_points_run")
 def test_one_click_that_changes_nothing_does_not_ask(monkeypatch):
     w, ask = no_effect_task(monkeypatch, [["click 40 40"], ['done "x"']], "pid-events")
     assert ask is None and "drive.request" not in w.kinds("drive.request")
 
 
+@pytest.mark.usefixtures("unnamed_points_run")
 def test_ax_lines_that_change_nothing_never_ask(monkeypatch):
     w, ask = no_effect_task(
         monkeypatch, [["click 40 40"], ["click 80 80"], ["click 120 120"], ['done "x"']], "ax-press"
